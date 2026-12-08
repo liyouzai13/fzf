@@ -1,0 +1,28 @@
+
+name: Build Go Binary
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+      - name: Build
+        run: |
+          set -e
+          export CGO_ENABLED=0 GOOS=windows GOARCH=amd64
+          MAIN=$(grep -rl --include=*.go '^package main' . | head -1)
+          if [ -z "$MAIN" ]; then echo 'no package main found (this looks like a library)'; exit 1; fi
+          DIR=$(dirname "$MAIN")
+          echo "main package dir: $DIR"
+          ( cd "$DIR" && go build -trimpath -ldflags '-s -w' -o "$GITHUB_WORKSPACE/app.exe" . )
+          ls -lh "$GITHUB_WORKSPACE/app.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-bin
+          path: app.exe
+          retention-days: 7
